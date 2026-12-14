@@ -18,7 +18,7 @@
 *
 * DNS
 * Ultimately, an IP is needed to which to connect.
-* _target_ determins this; `--host` and `--sni` have no effect.
+* _target_ determines this; `--host` and `--sni` have no effect.
 * If an IP is given for _target_, it's used as-is.
 * If a name is given, it's resolved using the Go standard library, and the first result is used.
 * * This is what the Go HTTP library would do anyway, but we do it manually so that we can print all the other results too.

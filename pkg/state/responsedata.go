@@ -196,7 +196,7 @@ func (pD *ResponseData) Print(
 				op.Linef("SNI ServerName %s", s.Addr(rtData.TlsServerName))
 			} else {
 				// If an explicit --sni is given which is invalid, we'll already have error'd out
-				op.Line(s.RenderWarn("Not sending SNI ServerName. Either provide one explicity with --sni, or give a --host or target that's a valid SNI."))
+				op.Line(s.RenderWarn("Not sending SNI ServerName. Either provide one explicitly with --sni, or give a --host or target that's a valid SNI."))
 			}
 			op.NewLine()
 		}
@@ -224,7 +224,7 @@ func (pD *ResponseData) Print(
 			if requestData.TlsClientPair == nil {
 				op.Println(s.RenderWarn("Server asked for a client cert but none configured (-c/-k). Not presenting a cert, this might cause the server to abort the handshake."))
 			} else {
-				//need a deamonData with these thigns in (reused)
+				// need a daemonData with these things in (reused)
 				op.Println("Presenting client cert chain")
 				if pO.TlsFull {
 					op.Indent()
@@ -284,11 +284,12 @@ func (pD *ResponseData) Print(
 
 		op.Tabs()
 		op.Printf("%s%s", s.Timestamp(pD.HttpHeadersTime, pO.Timestamps, &pD.StartTime), s.Noun(pD.HttpProto))
-		if pD.HttpStatusCode < 400 {
+		switch {
+		case pD.HttpStatusCode < 400:
 			op.Printf(" %s", s.Ok(pD.HttpStatusMessage))
-		} else if pD.HttpStatusCode < 500 {
+		case pD.HttpStatusCode < 500:
 			op.Printf(" %s", s.Warn(pD.HttpStatusMessage))
-		} else {
+		default:
 			op.Printf(" %s", s.Fail(pD.HttpStatusMessage))
 		}
 		op.Printf(" from %s", s.Noun(pD.HttpHeaders.Get("server")))
@@ -299,7 +300,7 @@ func (pD *ResponseData) Print(
 		/* HEADERS */
 
 		if !pO.HttpFull {
-			op.Linef("claimed %s bytes of %s", s.Bright(strconv.FormatInt(int64(pD.HttpContentLength), 10)), s.Noun(pD.HttpHeaders.Get("content-type")))
+			op.Linef("claimed %s bytes of %s", s.Bright(strconv.FormatInt(pD.HttpContentLength, 10)), s.Noun(pD.HttpHeaders.Get("content-type")))
 			if pD.HttpCompressed {
 				op.Linef("content was transparently decompressed; length information will not be accurate")
 			}

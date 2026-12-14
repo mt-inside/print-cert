@@ -132,7 +132,7 @@ func queryDNS(s output.TtyStyler, b bios.Bios, timeout time.Duration, query stri
 
 	queries := dnsConfig.NameList(query)
 
-	var preferredFqdn string = query
+	var preferredFqdn = query
 	var preferredAddrs []net.IP
 
 	for _, serverHost := range dnsConfig.Servers {
@@ -191,7 +191,7 @@ func queryDNS(s output.TtyStyler, b bios.Bios, timeout time.Duration, query stri
 				 *
 				 * Choice: 2 - goresolver is known to do it properly (recursive resolvers are known to *strip* DNSSEC-related records, let alone not validate them properly).
 				 *
-				 * We show DNSSEC status per server, becuase though it should be the same for all (there should be one authoritative server for the zone, and a bunch of recursive/caching servers also hosting it), some caching resolvers strip dnssec info so it's useful to see that.
+				 * We show DNSSEC status per server, because though it should be the same for all (there should be one authoritative server for the zone, and a bunch of recursive/caching servers also hosting it), some caching resolvers strip dnssec info so it's useful to see that.
 				 * We show DNSSEC status per search-path item because DNSSEC is per zone.
 				 */
 				// TODO: this library won't let us give it, or get at, the `dns` library's ClientConfig, so we can't pick which server we wanna query. Fork / PR library?
@@ -265,18 +265,18 @@ func buildCnameChain(records []dns.RR) (map[string]string, []net.IP) {
 func renderCnameChain(s output.TtyStyler, b bios.Bios, question string, cnames map[string]string, addrs []net.IP) string {
 	var op strings.Builder
 
-	op.WriteString(fmt.Sprintf("%s ->", s.Addr(question)))
+	fmt.Fprintf(&op, "%s ->", s.Addr(question))
 	cname := question
 	for {
 		if target, found := cnames[cname]; found {
-			op.WriteString(fmt.Sprintf(" %s ->", s.Addr(target)))
+			fmt.Fprintf(&op, " %s ->", s.Addr(target))
 			cname = target
 		} else {
 			break
 		}
 	}
 
-	op.WriteString(fmt.Sprintf(" %s", s.List(utils.MapToString(addrs), output.AddrStyle)))
+	fmt.Fprintf(&op, " %s", s.List(utils.MapToString(addrs), output.AddrStyle))
 
 	return op.String()
 }

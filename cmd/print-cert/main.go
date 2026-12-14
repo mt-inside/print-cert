@@ -176,7 +176,7 @@ func appMain(cmd *cobra.Command, args []string) {
 	// - dns module should look for https and SVCB RRs, print them
 	// - -m (httpSummary) should extract, parse, and call out any h3 upgrade offers from alt-svc
 	//   - and should also note DNS signals of h3 availability
-	// philosphy: we're a low-level transport inspector, not a client; we don't do redirects unless told (mantra: don't make >1 connection)
+	// philosophy: we're a low-level transport inspector, not a client; we don't do redirects unless told (mantra: don't make >1 connection)
 	// What we do with flags etc
 	// - just go straight to h3 if --http-3 (even if no DNS)
 	// - look for DNS records, and do h3 if they say so, unless --no-http-3

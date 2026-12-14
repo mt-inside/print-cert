@@ -102,7 +102,7 @@ func buildTlsClient(
 
 			responseData.TlsServerCerts = cs.PeerCertificates
 			if rtData.TlsServerName != "" && cs.ServerName != rtData.TlsServerName {
-				// TODO: to responseData - acutally, check & print this in responseData::Print
+				// TODO: to responseData - actually, check & print this in responseData::Print
 				b.PrintErr("TLS handshake's ServerName " + cs.ServerName + " does not equal requested " + rtData.TlsServerName)
 			}
 			responseData.TlsServerName = cs.ServerName
@@ -111,7 +111,7 @@ func buildTlsClient(
 		},
 	}
 
-	// Always make a krb transport, becuase if we make a plain HTTP one and try to wrap it later, we have to copy the bytes (because spnego.Transport embeds http.Transport) and that copies a sync.Mutex.
+	// Always make a krb transport, because if we make a plain HTTP one and try to wrap it later, we have to copy the bytes (because spnego.Transport embeds http.Transport) and that copies a sync.Mutex.
 	h2 := &spnego.Transport{
 		NoCanonicalize: true,
 		// http.Client types this as iface http.RoundTripper, but this wants an http.Transport (because it embeds it)
@@ -139,7 +139,7 @@ func buildTlsClient(
 					return newTracer(s, b, responseData)
 				},
 			},
-			// No need to override the Dialer, becuase we have the Tracer (but it looks like it can be done by giving a Dial(), which calls quic.DialAddrEarly and inspects the resulting quic.EarlyConnection)
+			// No need to override the Dialer, because we have the Tracer (but it looks like it can be done by giving a Dial(), which calls quic.DialAddrEarly and inspects the resulting quic.EarlyConnection)
 		}
 	}
 
