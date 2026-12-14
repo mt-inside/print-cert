@@ -36,7 +36,6 @@ func main() {
 	b.Unwrap(err)
 
 	block, _ := pem.Decode(bytes)
-	fmt.Println(block.Type)
 
 	switch block.Type {
 	case "CERTIFICATE REQUEST":
