@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/miekg/dns"
@@ -261,22 +263,22 @@ func buildCnameChain(records []dns.RR) (map[string]string, []net.IP) {
 }
 
 func renderCnameChain(s output.TtyStyler, b bios.Bios, question string, cnames map[string]string, addrs []net.IP) string {
-	op := ""
+	var op strings.Builder
 
-	op += fmt.Sprintf("%s ->", s.Addr(question))
+	op.WriteString(fmt.Sprintf("%s ->", s.Addr(question)))
 	cname := question
 	for {
 		if target, found := cnames[cname]; found {
-			op += fmt.Sprintf(" %s ->", s.Addr(target))
+			op.WriteString(fmt.Sprintf(" %s ->", s.Addr(target)))
 			cname = target
 		} else {
 			break
 		}
 	}
 
-	op += fmt.Sprintf(" %s", s.List(utils.MapToString(addrs), output.AddrStyle))
+	op.WriteString(fmt.Sprintf(" %s", s.List(utils.MapToString(addrs), output.AddrStyle)))
 
-	return op
+	return op.String()
 }
 
 func queryRevDNS(s output.TtyStyler, b bios.Bios, timeout time.Duration, ip net.IP) []string {
@@ -381,10 +383,8 @@ func buildPtrEnds(answers []dns.RR, query string) (ends []string) {
 }
 
 func checkDNSConsistent(s output.TtyStyler, b bios.Bios, orig string, revs []string) {
-	for _, rev := range revs {
-		if rev == orig {
-			return
-		}
+	if slices.Contains(revs, orig) {
+		return
 	}
 	b.PrintWarn(fmt.Sprintf("dns inconsistency: %s not in %s", s.Addr(orig), s.List(revs, output.AddrStyle)))
 }
