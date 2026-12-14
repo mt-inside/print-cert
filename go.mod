@@ -1,8 +1,6 @@
 module github.com/mt-inside/print-cert
 
-go 1.23
-
-toolchain go1.23.0
+go 1.27
 
 //replace github.com/mt-inside/http-log => ../http-log
 
