@@ -20,9 +20,7 @@ APKO    := "apko"
 APKO_CFG := if env_var_or_default("SHELL", "false") == "true" { "apko-shell.yaml" } else { "apko.yaml" }
 
 tools-install:
-	go install golang.org/x/tools/cmd/goimports@latest
-	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-	go install honnef.co/go/tools/cmd/staticcheck@latest
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 	go install golang.org/x/exp/cmd/...@latest
 	go install github.com/kisielk/godepgraph@latest
 	go install golang.org/x/tools/cmd/stringer@latest
@@ -31,12 +29,9 @@ generate:
 	go generate ./...
 
 lint: generate
-	gofmt -s -w .
-	goimports -local github.com/mt-inside/{{REPO}} -w .
 	go fix ./...
-	go vet ./...
-	staticcheck ./...
-	golangci-lint run ./... # TODO: --enable-all
+	golangci-lint fmt
+	golangci-lint run ./...
 
 test: lint
 	go test ./... -race -covermode=atomic -coverprofile=coverage.out
