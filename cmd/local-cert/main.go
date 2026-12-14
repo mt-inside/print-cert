@@ -45,6 +45,11 @@ func main() {
 	case "CERTIFICATE":
 		certs, err := codec.ParseCertificates(bytes)
 		b.Unwrap(err)
-		fmt.Print(s.ServingCertChain(certs))
+		for i, chain := range codec.GroupChains(certs) {
+			if i > 0 {
+				fmt.Println()
+			}
+			fmt.Print(s.ServingCertChain(chain))
+		}
 	}
 }
