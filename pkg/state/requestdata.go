@@ -131,11 +131,16 @@ func DeriveRoundTripData(s output.TtyStyler, b bios.Bios, target, host, sni, pat
 	// HTTP/1.1 Host. Either:
 	// - explicitly given value, or
 	// - connection target, be that name or IP, with non-standard ports appended
+	// https://www.w3.org/Protocols/rfc2616/rfc2616-sec14.html#sec14.23
 	rtd.HttpHost = host
 	if rtd.HttpHost == "" {
 		rtd.HttpHost = target
-		// TODO: drop 80/443 suffix
-		// https://www.w3.org/Protocols/rfc2616/rfc2616-sec14.html#sec14.23
+		if h, p := hlutils.SplitHostMaybePort(target); (tls && p == "443") || (!tls && p == "80") {
+			if strings.Contains(h, ":") { // IPv6 literal
+				h = "[" + h + "]"
+			}
+			rtd.HttpHost = h
+		}
 	}
 
 	pathParts, err := url.Parse(path)
