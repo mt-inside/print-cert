@@ -145,19 +145,23 @@ func DeriveRoundTripData(s output.TtyStyler, b bios.Bios, target, host, sni, pat
 
 	rtd.TlsEnabled = tls
 
+	// SNI and cert validation want a bare name or IP: Host may carry a port, and IPv6 literals are bracketed
+	hostName, _ := hlutils.SplitHostMaybePort(rtd.HttpHost)
+	hostName = strings.TrimSuffix(strings.TrimPrefix(hostName, "["), "]")
+
 	// TLS SNI ServerName field.
 	rtd.TlsServerName = "" // Field is optional
 	if utils.ServerNameConformant(sni) {
 		rtd.TlsServerName = sni
 	}
-	if rtd.TlsServerName == "" && utils.ServerNameConformant(rtd.HttpHost) {
-		rtd.TlsServerName = rtd.HttpHost
+	if rtd.TlsServerName == "" && utils.ServerNameConformant(hostName) {
+		rtd.TlsServerName = hostName
 	}
 
 	// Name to validate received certs against - fall back some non-empty string, even if it is an IP
 	rtd.TlsValidateName = rtd.TlsServerName
 	if rtd.TlsValidateName == "" {
-		rtd.TlsValidateName = rtd.HttpHost
+		rtd.TlsValidateName = hostName
 	}
 
 	return rtd
