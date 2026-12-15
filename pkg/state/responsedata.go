@@ -86,6 +86,8 @@ type ResponseData struct {
 	// There is no way to know handshake complete time. VerifyConnection isn't it, cause it's actually called before we send the client cert in (qv)
 	TlsAgreedVersion     uint16
 	TlsAgreedCipherSuite uint16
+	TlsAgreedCurveID     tls.CurveID // Key exchange mechanism; 0 if not (EC)DHE, eg TLS 1.2 RSA key exchange
+	TlsHelloRetryRequest bool
 	TlsServerName        string
 	TlsAgreedALPN        string
 	TlsOCSPStapled       bool
@@ -251,6 +253,16 @@ func (pD *ResponseData) Print(
 		)
 		op.Indent()
 		op.Linef("Symmetric cypher suite %s", s.Noun(tls.CipherSuiteName(pD.TlsAgreedCipherSuite)))
+		kex := ""
+		if pD.TlsAgreedCurveID != 0 {
+			kex = pD.TlsAgreedCurveID.String()
+		}
+		op.Linef("Key exchange %s", s.Noun(kex))
+		if pD.TlsHelloRetryRequest {
+			op.Linef("HelloRetryRequest? %s", s.Warn("yes (server rejected our key share guess; costs an extra round trip)"))
+		} else {
+			op.Linef("HelloRetryRequest? %s", s.Info("no"))
+		}
 		op.Linef("ALPN proto %s", s.Noun(pD.TlsAgreedALPN))
 		op.Linef("OCSP info stapled to response? %s", s.YesNo(pD.TlsOCSPStapled))
 		op.Linef("HSTS? %s", s.YesNo(pD.HttpHeaders.Get("Strict-Transport-Security") != ""))

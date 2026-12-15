@@ -96,7 +96,6 @@ func buildTlsClient(
 
 			responseData.TlsAgreedVersion = cs.Version
 			responseData.TlsAgreedCipherSuite = cs.CipherSuite
-			// Would be nice to print the key exchange algo used but it's not available to us, and indeed all the code relating to it is non-exported from golang's crypto package
 			responseData.TlsAgreedALPN = cs.NegotiatedProtocol
 			responseData.TlsOCSPStapled = len(cs.OCSPResponse) > 0
 
