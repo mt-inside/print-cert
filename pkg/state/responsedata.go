@@ -288,10 +288,11 @@ func (pD *ResponseData) Print(
 			op.Linef("Request: Host %s %s %s %s", s.Addr(rtData.HttpHost), s.Verb(requestData.HttpMethod), s.UrlPath(rtData.HttpPath), s.Map(utils.MapValuesStringToAny(requestData.ExtraHeaders), output.NounStyle))
 			op.Indent()
 			if requestData.AuthBearerToken != "" {
-				if token, err := parser.JWTNoSignature(requestData.AuthBearerToken); err == nil {
+				if token, err := parser.JWTNoSignature(requestData.AuthBearerToken); token != nil {
 					op.Linef("Presented bearer token: %s", s.JWTFull(token))
+					op.Linef("Bearer token claims valid? %s", s.YesError(err))
 				} else {
-					panic(err)
+					op.Linef("Presented bearer token: %s", s.Info("not a JWT (eg an opaque access token)"))
 				}
 			}
 			op.NewLine()
