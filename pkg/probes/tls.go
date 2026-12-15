@@ -101,10 +101,7 @@ func buildTlsClient(
 			responseData.TlsOCSPStapled = len(cs.OCSPResponse) > 0
 
 			responseData.TlsServerCerts = cs.PeerCertificates
-			if rtData.TlsServerName != "" && cs.ServerName != rtData.TlsServerName {
-				// TODO: to responseData - actually, check & print this in responseData::Print
-				b.PrintErr("TLS handshake's ServerName " + cs.ServerName + " does not equal requested " + rtData.TlsServerName)
-			}
+			// On the client side, this is the SNI we sent, not anything from the server
 			responseData.TlsServerName = cs.ServerName
 
 			return nil
