@@ -143,7 +143,14 @@ func buildHttpRequest(
 	responseData *state.ResponseData,
 ) (*http.Request, context.CancelFunc) {
 
-	ctx, cancel := context.WithTimeout(context.Background(), requestData.Timeout)
+	// Timeout 0 means no limit, which is also what every other component we pass it to takes it to mean. WithTimeout(0) would be instantly-expired.
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if requestData.Timeout > 0 {
+		ctx, cancel = context.WithTimeout(context.Background(), requestData.Timeout)
+	} else {
+		ctx, cancel = context.WithCancel(context.Background())
+	}
 
 	/* This is the URL we give to the HTTP client library. The "Host" part of the URL is just used as the connection address, and not seen on the other end */
 	l7Addr := url.URL{
