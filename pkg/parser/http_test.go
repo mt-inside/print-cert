@@ -38,10 +38,21 @@ func TestParseDraft03(t *testing.T) {
 	)
 }
 
+// Until draft 07+ is implemented, it should be ignored rather than crash. x-ratelimit isn't a real header, but used to cause a panic.
+func TestParseDraft07Unparsed(t *testing.T) {
+	for _, prefix := range []string{"", "x-"} {
+		hs := http.Header{}
+		hs.Add(prefix+"ratelimit", "limit=42, remaining=3, reset=11")
+		hs.Add(prefix+"ratelimit-policy", "69;w=1, 101;w=3600")
+
+		require.Nil(t, Ratelimit(hs), "prefix %q", prefix)
+	}
+}
+
 // func TestParseDraft07(t *testing.T) {
 // 	hs := http.Header{}
-// 	hs.Add("x-ratelimit", "limit=42, remaining=3, reset=11")
-// 	hs.Add("x-ratelimit-policy", "69;w=1, 101;w=3600")
+// 	hs.Add("ratelimit", "limit=42, remaining=3, reset=11")
+// 	hs.Add("ratelimit-policy", "69;w=1, 101;w=3600")
 
 // 	res := Ratelimit(hs)
 

@@ -24,7 +24,7 @@ func Ratelimit(hs http.Header) *state.HttpRatelimit {
 
 	if limitH := hs.Get("x-ratelimit-limit"); limitH != "" {
 		return parseDraft03(hs)
-	} else if limitH := hs.Get("x-ratelimit"); limitH != "" {
+	} else if limitH := hs.Get("ratelimit"); limitH != "" {
 		return parseDraft07(hs)
 	} else {
 		log.Debug("No ratelimit header")
@@ -121,7 +121,9 @@ func parseDraft07(hs http.Header) *state.HttpRatelimit {
 	 * ratelimit-policy: 69;w=1, 101;w=3600
 	 */
 
-	panic("TODO: parse ratelimit headers draft 07")
+	// TODO: parse these. Note later drafts (08+) switched to Structured Field syntax
+	log.Info("ratelimit headers (draft 07 or later) not yet parsed", "ratelimit", hs.Get("ratelimit"), "ratelimit-policy", hs.Get("ratelimit-policy"))
+	return nil
 }
 
 func CORS(hs http.Header) *state.HttpCORS {
