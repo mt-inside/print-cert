@@ -161,8 +161,8 @@ func appMain(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	if viper.GetBool("no-tls") && (viper.GetBool("tls") || viper.GetBool("tls-full")) {
-		// TODO: get this by default with no-tls, cause tls is default on. Do like http-log does (?) and default all off in viper, then set a default set iff they're all off
+	// --tls defaults on, so only warn if the user explicitly asked for TLS printing
+	if viper.GetBool("no-tls") && (cmd.Flags().Changed("tls") || cmd.Flags().Changed("tls-full")) {
 		b.PrintWarn("TLS printing options have no effect when TLS is disabled")
 	}
 
