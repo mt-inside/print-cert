@@ -10,7 +10,7 @@
 *   * If it's not given, `target` is used as the Host (both names and IPs are valid Host header values). Per the spec, the port is appended if it's not 80 or 443
 *   * Setting `--host` never has any effect on the connection target
 * * If `--sni` is specified, that value is used for the TLS SNI `ServerName` field
-*   * If it's not given, `--host` (or if that's empty too, _target_) is used if it's a valid _ServerName_; they must be names, not IPs, and not have a port
+*   * If it's not given, `--host` (or if that's empty too, _target_) is used, minus any port, if it's a valid _ServerName_ (ie a name, not an IP)
 *   * `ServerName` is optional, so if no suitable value can be found for it, it's not sent.
 * This logic gives ergonomic default behaviour: a hostname target (eg `google.com`) is called after being resolved in the normal way, and is used as the `Host` header and `ServerName`, as you probably want.
 * However you have full control should you need it.

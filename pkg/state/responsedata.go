@@ -157,7 +157,7 @@ func (pD *ResponseData) Print(
 	if pO.Dns || pO.DnsFull {
 		op.Block(s.Banner("DNS"))
 		op.Line(s.Info("Using the Go stdlib lookup functions (rather than manual queries). Which, in this build, are calling..."))
-		op.Linef("Resovler: %s.", s.Noun(requestData.DnsSystemResolver))
+		op.Linef("Resolver: %s.", s.Noun(requestData.DnsSystemResolver))
 		op.Linef("TCP addresses: %s", s.List(pD.DnsSystemResolves, output.AddrStyle))
 	}
 

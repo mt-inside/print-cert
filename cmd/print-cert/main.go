@@ -28,7 +28,7 @@ import (
 /* TODO
 * - show dane and other stati of name
 *
-* - use multierror lib to gather all errors (at the end of main, if >0 don't actually execute).
+* - gather all errors with errors.Join (at the end of main, if >0 don't actually execute).
 *   - have a bios function to print all of them as err/warn/etc
  */
 
@@ -40,8 +40,8 @@ func init() {
 func main() {
 
 	cmd := &cobra.Command{
-		Use:   build.Name + " target[:port]", // Yes, should contain argv[0] (this is parsed out and used as Cobra's idea of what we're called)
-		Short: "TODO short",                  // Not ever shown for a binary? Only to summarise this Command in one line if it were a sub-command?
+		Use:   build.Name + " target[:port]",                             // Yes, should contain argv[0] (this is parsed out and used as Cobra's idea of what we're called)
+		Short: "Inspect the DNS, TCP, TLS, and HTTP of a single request", // Not shown in help when Long is set; used by eg docs generators
 		Long:  "Note: all summaries are enabled by default. Disable with --foo=false",
 		Example: build.Name + " localhost:8080 -v debug --timestamps rel -d=false -B\n" +
 			"https://office.com/setup => " + build.Name + " -L office.com --path /setup\n" +
@@ -126,9 +126,6 @@ func main() {
 
 func appMain(cmd *cobra.Command, args []string) {
 
-	// TODO Need arch:
-	// - needs an actual -L / --follow-redirects CLI option
-
 	// TODO: think about arch parity between this and http-log
 	// - "golang aparatus" strapped up to fill out state objects
 	//   - via ingest functions eg IngestTlsCS - a bunch of codec should be state-object members?
@@ -185,8 +182,6 @@ func appMain(cmd *cobra.Command, args []string) {
 	// - follow alt-svc if redirects are enabled (message that alt-svc not followed if they're off, like with location header)
 	// - ie with no flags, you'll get one connection, but it'll be what a client would have done
 	// - but with flags can force h1 (tcp & no alpn to h2), h1/h2 (tcp despite any dns/alt-svc), h3
-
-	// TODO: mutex --http-11 and --no-tls, as, while it's possible, Go's client just won't do it (see plaintext.go)
 
 	// Shame pflag can't do this for us.
 	timestamps := viper.GetString("timestamps")
