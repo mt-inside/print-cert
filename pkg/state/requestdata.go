@@ -34,6 +34,7 @@ type RequestData struct {
 
 	HttpMethod  string
 	HttpForce11 bool
+	HttpForce2  bool // Over TLS, offer only h2 in ALPN. Over plaintext, use h2c with prior knowledge (the default is HTTP/1.1, as few servers speak h2c)
 	HttpForce3  bool // Necessarily forces QUIC too. h2 can also run over QUIC, but that's not supported by the library we use, so the two are coupled
 
 	AuthKrb         bool
@@ -51,6 +52,7 @@ func RequestDataFromViper(s output.TtyStyler, b bios.Bios, dnsResolverName strin
 		DnsSystemResolver: dnsResolverName,
 		HttpMethod:        viper.GetString("method"),
 		HttpForce11:       viper.GetBool("http-11"),
+		HttpForce2:        viper.GetBool("http-2"),
 		HttpForce3:        viper.GetBool("http-3"),
 		AuthKrb:           viper.GetBool("auth-kerberos"),
 		ExtraHeaders:      map[string]string{},

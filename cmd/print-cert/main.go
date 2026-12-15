@@ -42,7 +42,10 @@ func main() {
 	cmd := &cobra.Command{
 		Use:   build.Name + " target[:port]",                             // Yes, should contain argv[0] (this is parsed out and used as Cobra's idea of what we're called)
 		Short: "Inspect the DNS, TCP, TLS, and HTTP of a single request", // Not shown in help when Long is set; used by eg docs generators
-		Long:  "Note: all summaries are enabled by default. Disable with --foo=false",
+		Long: "HTTP version: over TLS, HTTP/2 is offered via ALPN, falling back to HTTP/1.1 if the server doesn't support it. " +
+			"Plaintext (--no-tls) uses HTTP/1.1, since few servers accept h2c. " +
+			"--http-11, --http-2, and --http-3 force a version.\n\n" +
+			"Note: all summaries are enabled by default. Disable with --foo=false",
 		Example: build.Name + " localhost:8080 -v debug --timestamps rel -d=false -B\n" +
 			"https://office.com/setup => " + build.Name + " -L office.com --path /setup\n" +
 			"http://neverssl.com => " + build.Name + " --no-tls neverssl.com",
@@ -84,8 +87,9 @@ func main() {
 	cmd.Flags().String("auth-basic", "", "Username/password pair for HTTP basic auth, of the form user:password")
 	cmd.Flags().String("auth-bearer", "", "Path to file whose contents should be used as Authorization: Bearer token")
 	cmd.Flags().BoolP("auth-kerberos", "", false, "Negotiate Kerberos auth")
-	cmd.Flags().BoolP("http-11", "", false, "Force http1.1 (disallow TLS ALPN negitiation of http2)")
-	cmd.Flags().BoolP("http-3", "", false, "Force http3 (attempts QUIC/UDP connection ONLY)")
+	cmd.Flags().BoolP("http-11", "", false, "Force HTTP/1.1 (over TLS, don't offer h2 in ALPN)")
+	cmd.Flags().BoolP("http-2", "", false, "Force HTTP/2 (over TLS, offer only h2 in ALPN; over plaintext, use h2c with prior knowledge)")
+	cmd.Flags().BoolP("http-3", "", false, "Force HTTP/3 (attempts QUIC/UDP connection ONLY)")
 
 	/* Output */
 	// t for Transport or TCP
@@ -113,7 +117,7 @@ func main() {
 
 	cmd.MarkFlagsRequiredTogether("cert", "key")
 	cmd.MarkFlagsMutuallyExclusive("http-3", "no-tls") // h3 requires TLS
-	cmd.MarkFlagsMutuallyExclusive("http-3", "http-11")
+	cmd.MarkFlagsMutuallyExclusive("http-11", "http-2", "http-3")
 
 	err := viper.BindPFlags(cmd.Flags())
 	if err != nil {

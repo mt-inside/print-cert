@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"net/http"
 	"time"
 
@@ -103,8 +104,20 @@ func buildTlsClient(
 			// On the client side, this is the SNI we sent, not anything from the server
 			responseData.TlsServerName = cs.ServerName
 
+			// Without this, net/http falls back to HTTP/1.1 if the server ignores ALPN, despite HTTP/1 being disabled
+			if requestData.HttpForce2 && cs.NegotiatedProtocol != "h2" {
+				return errors.New("--http-2 given, but server didn't agree h2 via ALPN")
+			}
+
 			return nil
 		},
+	}
+
+	var protos *http.Protocols // nil means work it out from ForceAttemptHTTP2
+	if requestData.HttpForce2 {
+		// Offer only h2 in ALPN
+		protos = &http.Protocols{}
+		protos.SetHTTP2(true)
 	}
 
 	// Always make a krb transport, because if we make a plain HTTP one and try to wrap it later, we have to copy the bytes (because spnego.Transport embeds http.Transport) and that copies a sync.Mutex.
@@ -117,6 +130,7 @@ func buildTlsClient(
 			ResponseHeaderTimeout: requestData.Timeout,
 			DisableCompression:    true,
 			TLSClientConfig:       &tlsConfig,
+			Protocols:             protos,
 			ForceAttemptHTTP2:     !requestData.HttpForce11, // Because we provide our own TLSClientConfig, golang defaults to sending empty ALPN (which will result in h1.1). Setting this to true sends ALPN ["h2, "http/1.1"]. Note that just setting TLSClientConfig.NextProtos isn't enough; this flag adds upgrade handler functions and other stuff
 		},
 	}

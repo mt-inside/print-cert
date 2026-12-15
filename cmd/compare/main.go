@@ -35,7 +35,8 @@ func main() {
 	cmd.Flags().StringP("host", "a", "", "HTTP Host / :authority header")
 	cmd.Flags().StringP("path", "p", "/", "HTTP path to request")
 	cmd.Flags().Duration("timeout", 5*time.Second, "Timeout for each individual network operation")
-	cmd.Flags().BoolP("http-11", "", false, "Force http1.1 (no attempt to negotiate http2")
+	cmd.Flags().BoolP("http-11", "", false, "Force HTTP/1.1 (over TLS, don't offer h2 in ALPN)")
+	cmd.Flags().BoolP("http-2", "", false, "Force HTTP/2 (over TLS, offer only h2 in ALPN; over plaintext, use h2c with prior knowledge)")
 
 	/* Output */
 	cmd.Flags().BoolP("trace", "v", false, "Trace requests/responses as they happen, in addition to printing info at the end")
@@ -56,6 +57,8 @@ func main() {
 	cmd.Flags().StringP("key", "k", "", "Path to TLS client key file")
 	cmd.Flags().String("bearer", "", "Path to file whose contents should be used as Authorization: Bearer token")
 	cmd.Flags().BoolP("kerberos", "n", false, "Negotiate Kerberos auth")
+
+	cmd.MarkFlagsMutuallyExclusive("http-11", "http-2")
 
 	err := viper.BindPFlags(cmd.Flags())
 	if err != nil {

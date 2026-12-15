@@ -22,8 +22,9 @@ func buildPlaintextClient(
 		DisableCompression:    true,
 	}
 
-	if !requestData.HttpForce11 {
-		// Plaintext h2 with prior knowledge: just sends h2 frames; doesn't do `Upgrade: h2c`
+	// Default is HTTP/1.1: net/http can't do `Upgrade: h2c`, and most servers reject h2c with prior knowledge
+	if requestData.HttpForce2 {
+		// Plaintext h2 with prior knowledge: just sends h2 frames
 		var protos http.Protocols
 		protos.SetUnencryptedHTTP2(true)
 		t.Protocols = &protos
