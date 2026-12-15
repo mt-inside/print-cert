@@ -111,6 +111,8 @@ func main() {
 	cmd.Flags().BoolP("location", "L", false, "Follow redirects")
 	cmd.Flags().IntP("interval", "r", 0, "Repeat the probe every n seconds. Not provided / 0 means don't repeat")
 
+	cmd.MarkFlagsRequiredTogether("cert", "key")
+
 	err := viper.BindPFlags(cmd.Flags())
 	if err != nil {
 		panic(errors.New("can't set up flags"))
