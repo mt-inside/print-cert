@@ -112,6 +112,8 @@ func main() {
 	cmd.Flags().IntP("interval", "r", 0, "Repeat the probe every n seconds. Not provided / 0 means don't repeat")
 
 	cmd.MarkFlagsRequiredTogether("cert", "key")
+	cmd.MarkFlagsMutuallyExclusive("http-3", "no-tls") // h3 requires TLS
+	cmd.MarkFlagsMutuallyExclusive("http-3", "http-11")
 
 	err := viper.BindPFlags(cmd.Flags())
 	if err != nil {
@@ -168,7 +170,6 @@ func appMain(cmd *cobra.Command, args []string) {
 		b.PrintWarn("TLS printing options have no effect when TLS is disabled")
 	}
 
-	// TODO mutex --http-3 and --no-tls
 	// h2 and h3 require tls (see http-log)
 	// On upgrades:
 	// - h1 -> h2 - not so much an upgrade, negotiated by ALPN. Think there's also another way for the server to heavily hint at a move to h2?
