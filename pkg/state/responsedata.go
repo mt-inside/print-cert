@@ -189,6 +189,10 @@ func (pD *ResponseData) Print(
 
 		if !pD.TlsComplete {
 			op.Line(s.RenderWarn("TLS handshake did not complete. It can fail at any point, so all, some, or none of the following might be incomplete"))
+			// TLS errors come back from client.Do(), so this is where they end up. Print it here, because skipping means the HTTP section won't
+			if pD.HttpError != nil {
+				op.Line(s.RenderErr(pD.HttpError.Error()))
+			}
 			op.NewLine()
 		}
 
