@@ -2,6 +2,7 @@ package state
 
 import (
 	"context"
+	"crypto"
 	"crypto/tls"
 	"crypto/x509"
 	"io"
@@ -40,6 +41,7 @@ type RequestData struct {
 	AuthKrb         bool
 	AuthBasic       string
 	AuthBearerToken string
+	AuthBearerKey   crypto.PublicKey // Issuer's public key, to check the bearer token's signature
 
 	BodyReader   io.Reader
 	ExtraHeaders map[string]string
@@ -92,6 +94,14 @@ func RequestDataFromViper(s output.TtyStyler, b bios.Bios, dnsResolverName strin
 		bytes, err := os.ReadFile(viper.GetString("auth-bearer"))
 		b.Unwrap(err)
 		requestData.AuthBearerToken = strings.TrimSpace(string(bytes))
+	}
+	if viper.GetString("auth-bearer-key") != "" {
+		key, warning, err := codec.LoadJWTValidationKey(viper.GetString("auth-bearer-key"))
+		b.Unwrap(err)
+		if warning != "" {
+			b.PrintWarn(warning)
+		}
+		requestData.AuthBearerKey = key
 	}
 
 	/* Request body */

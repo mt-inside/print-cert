@@ -102,7 +102,7 @@ print-cert *ARGS: test
 	go run {{LD_COMMON}} ./cmd/{{CMD}} {{ARGS}} localhost:8080
 
 print-cert-mtls-jwt *ARGS: test
-	go run {{LD_COMMON}} ./cmd/{{CMD}} -k={{PKI}}/tls/client-key.pem -c={{PKI}}/tls/client-cert-bundle.pem -C={{PKI}}/tls/server-ca-cert.pem --auth-bearer {{PKI}}/jwt/valid.jwt --sni example.com -T -B {{ARGS}} localhost:8080
+	go run {{LD_COMMON}} ./cmd/{{CMD}} -k={{PKI}}/tls/client-key.pem -c={{PKI}}/tls/client-cert-bundle.pem -C={{PKI}}/tls/server-ca-cert.pem --auth-bearer {{PKI}}/jwt/valid.jwt --auth-bearer-key {{PKI}}/jwt/public.pem --sni example.com -T -B {{ARGS}} localhost:8080
 
 curl-mtls-jwt-body *ARGS: test
 	# TODO: ability to send request body

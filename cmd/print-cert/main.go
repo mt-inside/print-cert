@@ -86,6 +86,7 @@ func main() {
 	cmd.Flags().StringP("tls-algo", "K", "", "Algorithm to use for generating self-signed client cert")
 	cmd.Flags().String("auth-basic", "", "Username/password pair for HTTP basic auth, of the form user:password")
 	cmd.Flags().String("auth-bearer", "", "Path to file whose contents should be used as Authorization: Bearer token")
+	cmd.Flags().String("auth-bearer-key", "", "Path to the [JWK[S],PEM]-encoded (determined by file extension) public key of the bearer token's issuer. If given, the token's signature is checked")
 	cmd.Flags().BoolP("auth-kerberos", "", false, "Negotiate Kerberos auth")
 	cmd.Flags().BoolP("http-11", "", false, "Force HTTP/1.1 (over TLS, don't offer h2 in ALPN)")
 	cmd.Flags().BoolP("http-2", "", false, "Force HTTP/2 (over TLS, offer only h2 in ALPN; over plaintext, use h2c with prior knowledge)")
@@ -186,6 +187,11 @@ func appMain(cmd *cobra.Command, args []string) {
 	// - follow alt-svc if redirects are enabled (message that alt-svc not followed if they're off, like with location header)
 	// - ie with no flags, you'll get one connection, but it'll be what a client would have done
 	// - but with flags can force h1 (tcp & no alpn to h2), h1/h2 (tcp despite any dns/alt-svc), h3
+
+	if viper.GetString("auth-bearer-key") != "" && viper.GetString("auth-bearer") == "" {
+		b.PrintErr("--auth-bearer-key needs --auth-bearer")
+		os.Exit(1)
+	}
 
 	// Shame pflag can't do this for us.
 	timestamps := viper.GetString("timestamps")
