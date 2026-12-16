@@ -109,7 +109,7 @@ func main() {
 
 	// Recall: it's --foo=false for Viper, not --no-foo
 	cmd.Flags().BoolP("requests", "V", false, "Print summary of the requests being sent. Nothing that can't be inferred from the arguments provided, but this option spells it out")
-	cmd.Flags().StringP("timestamps", "", "none", "Print timestamps: none, abs, rel.")
+	cmd.Flags().StringP("timestamps", "", "none", "Print timestamps: none, abs (UTC time of day), or rel (seconds, to 1µs, since just before the TCP connection was dialled)")
 	cmd.Flags().StringP("verbosity", "v", "error", "Trace requests/responses as they happen, in addition to printing info at the end")
 
 	/* Command */
