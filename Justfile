@@ -19,10 +19,11 @@ MELANGE := "melange"
 APKO    := "apko"
 PKI     := "../http-log/pki/out" # generate with `just pki` in http-log
 # Which of the generated PKIs to use; override eg `just TLS_ALGO=mldsa65 JWT_ALG=ml-dsa-65 <recipe>`
-TLS_ALGO := "ecdsa-p384" # rsa, ecdsa-p384, ed25519, mldsa65
+TLS_ALGO := "ecdsa-p384" # rsa, ecdsa-p384, ed25519, mldsa65, mixed (rsa root, ecdsa-p384 intermediate, mldsa65 leaf)
 JWT_ALG  := "rs256"      # rs256, es384, eddsa, ml-dsa-65
 PKI_TLS  := PKI + "/tls/" + TLS_ALGO
 PKI_JWT  := PKI + "/jwt/" + JWT_ALG
+PORT     := "10345"
 APKO_CFG := if env_var_or_default("SHELL", "false") == "true" { "apko-shell.yaml" } else { "apko.yaml" }
 
 tools-install:
@@ -104,21 +105,21 @@ clean:
 	rm -f melange.rsa*
 
 print-cert *ARGS: test
-	go run {{LD_COMMON}} ./cmd/{{CMD}} {{ARGS}} localhost:8080
+	go run {{LD_COMMON}} ./cmd/{{CMD}} {{ARGS}} localhost:{{PORT}}
 
 print-cert-mtls-jwt *ARGS: test
-	go run {{LD_COMMON}} ./cmd/{{CMD}} -k={{PKI_TLS}}/client-key.pem -c={{PKI_TLS}}/client-cert-bundle.pem -C={{PKI_TLS}}/server-ca-cert.pem --auth-bearer {{PKI_JWT}}/valid.jwt --auth-bearer-key {{PKI_JWT}}/public.pem --sni example.com -T -B {{ARGS}} localhost:8080
+	go run {{LD_COMMON}} ./cmd/{{CMD}} -k={{PKI_TLS}}/client-key.pem -c={{PKI_TLS}}/client-cert-bundle.pem -C={{PKI_TLS}}/server-ca-cert.pem --auth-bearer {{PKI_JWT}}/valid.jwt --auth-bearer-key {{PKI_JWT}}/public.pem --sni example.com -T -B {{ARGS}} localhost:{{PORT}}
 
 curl-mtls-jwt-body *ARGS: test
 	# TODO: ability to send request body
-	curlie --key {{PKI_TLS}}/client-key.pem --cert {{PKI_TLS}}/client-cert-bundle.pem --cacert {{PKI_TLS}}/server-ca-cert.pem --oauth2-bearer "$(cat {{PKI_JWT}}/valid.jwt)" https://example.com --connect-to example.com:443:localhost:8080 --data-binary @test/body.txt
+	curlie --key {{PKI_TLS}}/client-key.pem --cert {{PKI_TLS}}/client-cert-bundle.pem --cacert {{PKI_TLS}}/server-ca-cert.pem --oauth2-bearer "$(cat {{PKI_JWT}}/valid.jwt)" https://example.com --connect-to example.com:443:localhost:{{PORT}} --data-binary @test/body.txt
 curl-mtls-self-sign-jwt-body *ARGS: test
 	# TODO: ability to send request body
-	curlie --key {{PKI_TLS}}/client-key.pem --cert {{PKI_TLS}}/client-cert-bundle.pem --insecure --oauth2-bearer "$(cat {{PKI_JWT}}/valid.jwt)" https://example.com --connect-to example.com:443:localhost:8080 --data-binary @test/body.txt
+	curlie --key {{PKI_TLS}}/client-key.pem --cert {{PKI_TLS}}/client-cert-bundle.pem --insecure --oauth2-bearer "$(cat {{PKI_JWT}}/valid.jwt)" https://example.com --connect-to example.com:443:localhost:{{PORT}} --data-binary @test/body.txt
 
 
 compare *ARGS: test
-	go run {{LD_COMMON}} ./cmd/compare {{ARGS}} localhost:8080 127.0.0.1:8443
+	go run {{LD_COMMON}} ./cmd/compare {{ARGS}} localhost:{{PORT}} 127.0.0.1:8443
 
 nginx-build:
 	docker build -t nginx-mutual nginx
