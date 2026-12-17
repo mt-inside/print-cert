@@ -51,9 +51,10 @@ func buildTlsClient(
 		InsecureSkipVerify: true, // deliberate
 		Renegotiation:      tls.RenegotiateOnceAsClient,
 		ServerName:         rtData.TlsServerName, // SNI for TLS vhosting
-		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		GetClientCertificate: func(cri *tls.CertificateRequestInfo) (*tls.Certificate, error) {
 			responseData.TlsClientCertRequestTime = time.Now()
 			responseData.TlsClientCertRequest = true
+			responseData.TlsClientCertRequestSigs = cri.SignatureSchemes
 			log.Info("Asked for a client certificate")
 
 			if requestData.TlsClientPair == nil {

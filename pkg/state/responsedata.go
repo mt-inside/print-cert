@@ -1,6 +1,7 @@
 package state
 
 import (
+	"crypto"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -78,6 +79,7 @@ type ResponseData struct {
 
 	TlsClientCertRequest     bool
 	TlsClientCertRequestTime time.Time
+	TlsClientCertRequestSigs []tls.SignatureScheme // The server's signature_algorithms in its CertificateRequest, ie what our client cert can sign with
 
 	TlsServerCerts     []*x509.Certificate
 	TlsServerCertsTime time.Time
@@ -256,16 +258,18 @@ func (pD *ResponseData) Print(
 			s.Addr(pD.TlsServerName),
 		)
 		op.Indent()
-		op.Linef("Symmetric cypher suite %s", s.Noun(tls.CipherSuiteName(pD.TlsAgreedCipherSuite)))
-		kex := ""
-		if pD.TlsAgreedCurveID != 0 {
-			kex = pD.TlsAgreedCurveID.String()
+		var serverKey crypto.PublicKey
+		if len(pD.TlsServerCerts) > 0 {
+			serverKey = pD.TlsServerCerts[0].PublicKey
 		}
-		op.Linef("Key exchange %s", s.Noun(kex))
-		if pD.TlsHelloRetryRequest {
-			op.Linef("HelloRetryRequest? %s", s.Warn("yes (server rejected our key share guess; costs an extra round trip)"))
+		if pD.TlsAgreedVersion >= tls.VersionTLS13 {
+			printTLSAgreed13(&op, s, pD, serverKey)
 		} else {
-			op.Linef("HelloRetryRequest? %s", s.Info("no"))
+			printTLSAgreed12(&op, s, pD, serverKey)
+		}
+		if pD.TlsClientCertRequest && requestData.TlsClientPair != nil && len(requestData.TlsClientPair.Certificate) > 0 {
+			// We're Go, so this is exact: crypto/tls picks the server's first preference that our key supports
+			op.Linef("Client handshake signature (CertificateVerify) %s", s.HandshakeSignature(pD.TlsAgreedVersion, codec.HeadFromCertificate(requestData.TlsClientPair).PublicKey, pD.TlsClientCertRequestSigs, "client", "server"))
 		}
 		op.Linef("ALPN proto %s", s.Noun(pD.TlsAgreedALPN))
 		op.Linef("OCSP info stapled to response? %s", s.YesNo(pD.TlsOCSPStapled))
@@ -423,4 +427,32 @@ func (pD *ResponseData) Print(
 	}
 
 	op.Output()
+}
+
+func printTLSAgreed13(op *output.IndentingBuilder, s output.TtyStyler, pD *ResponseData, serverKey crypto.PublicKey) {
+	op.Linef("Key exchange (group) %s", s.Noun(pD.TlsAgreedCurveID))
+	op.Linef("Cypher suite (AEAD & HKDF hash) %s", s.Noun(tls.CipherSuiteName(pD.TlsAgreedCipherSuite)))
+	// We can't see the server's preferences, so this lists the candidates if its key supports several
+	op.Linef("Server handshake signature (CertificateVerify) %s", s.HandshakeSignature(pD.TlsAgreedVersion, serverKey, nil, "server", "client"))
+	if pD.TlsHelloRetryRequest {
+		op.Linef("HelloRetryRequest? %s", s.Warn("yes (server rejected our key share guess; costs an extra round trip)"))
+	} else {
+		op.Linef("HelloRetryRequest? %s", s.Info("no"))
+	}
+}
+
+// printTLSAgreed12 is for TLS 1.2 and earlier
+func printTLSAgreed12(op *output.IndentingBuilder, s output.TtyStyler, pD *ResponseData, serverKey crypto.PublicKey) {
+	rsaKex := pD.TlsAgreedCurveID == 0 // crypto/tls: 0 means RSA key exchange; it doesn't do finite-field DHE
+	if rsaKex {
+		op.Linef("Key exchange %s %s", s.Noun("RSA"), s.Warn("(we encrypt the premaster secret to the server cert's key; no forward secrecy)"))
+	} else {
+		op.Linef("Key exchange %s, curve %s", s.Noun("ECDHE"), s.Noun(pD.TlsAgreedCurveID))
+	}
+	op.Linef("Cypher suite (key exchange, auth, cypher & MAC) %s", s.Noun(tls.CipherSuiteName(pD.TlsAgreedCipherSuite)))
+	if rsaKex {
+		op.Linef("Server handshake signature %s %s", s.Noun("none"), s.Info("(with RSA key exchange, the server proves it holds the key by decrypting)"))
+	} else {
+		op.Linef("Server handshake signature (ServerKeyExchange) %s", s.HandshakeSignature(pD.TlsAgreedVersion, serverKey, nil, "server", "client"))
+	}
 }
