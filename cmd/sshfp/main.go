@@ -3,6 +3,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"time"
@@ -10,9 +11,12 @@ import (
 	"github.com/davecgh/go-spew/spew"
 	"github.com/logrusorgru/aurora/v4"
 	"github.com/miekg/dns"
+	"github.com/tetratelabs/telemetry"
+	"github.com/tetratelabs/telemetry/scope"
 
 	"github.com/mt-inside/http-log/pkg/bios"
 	"github.com/mt-inside/http-log/pkg/output"
+	"github.com/mt-inside/http-log/pkg/zaplog"
 
 	"github.com/mt-inside/print-cert/pkg/dnssec"
 )
@@ -42,13 +46,30 @@ const (
 )
 
 func main() {
+	verbose := flag.Bool("v", false, "Print the DNSSEC validation working")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [-v] name\n", os.Args[0])
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	if flag.NArg() != 1 {
+		flag.Usage()
+		os.Exit(2)
+	}
+
+	scope.UseLogger(zaplog.New())
+	scope.SetAllScopes(telemetry.LevelError)
+	if *verbose {
+		scope.SetAllScopes(telemetry.LevelDebug)
+	}
+
 	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
 	b := bios.NewTtyBios(s)
 
 	validator, err := dnssec.NewFromResolvConf("/etc/resolv.conf", 5*time.Second)
 	b.Unwrap(err)
 
-	results, err := validator.Validate(os.Args[1], dns.TypeSSHFP)
+	results, err := validator.Validate(flag.Arg(0), dns.TypeSSHFP)
 	b.Unwrap(err)
 
 	fmt.Println("DNSSEC ok")
