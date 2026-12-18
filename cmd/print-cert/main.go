@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/davecgh/go-spew/spew"
-	"github.com/logrusorgru/aurora/v3"
+	"github.com/logrusorgru/aurora/v4"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"github.com/tetratelabs/telemetry"
@@ -158,7 +158,7 @@ func appMain(cmd *cobra.Command, args []string) {
 
 	// TODO: styler and bios to a TUI package
 	// - styler should only return strings (use stringbuffer)
-	s := output.NewTtyStyler(aurora.NewAurora(true))
+	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
 	b := bios.NewTtyBios(s)
 
 	tcpTarget := args[0]

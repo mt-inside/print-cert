@@ -9,7 +9,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/logrusorgru/aurora/v3"
+	"github.com/logrusorgru/aurora/v4"
 
 	"github.com/mt-inside/http-log/pkg/bios"
 	"github.com/mt-inside/http-log/pkg/codec"
@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	s := output.NewTtyStyler(aurora.NewAurora(true))
+	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
 	b := bios.NewTtyBios(s)
 
 	if len(os.Args) != 2 {

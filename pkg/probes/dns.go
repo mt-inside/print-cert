@@ -9,13 +9,12 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
-	"github.com/peterzen/goresolver"
 
-	"github.com/mt-inside/go-usvc"
 	"github.com/mt-inside/http-log/pkg/bios"
 	"github.com/mt-inside/http-log/pkg/output"
 	"github.com/mt-inside/http-log/pkg/utils"
 
+	"github.com/mt-inside/print-cert/pkg/dnssec"
 	"github.com/mt-inside/print-cert/pkg/state"
 )
 
@@ -184,23 +183,18 @@ func queryDNS(s output.TtyStyler, b bios.Bios, timeout time.Duration, query stri
 
 				queryCnames, queryAddrs = buildCnameChain(queryAnswers)
 
-				/* Validate DNSSEC. Options:
-				 * - 1. implement DNSSEC validation manually (using the `dns` library and doing all the RRSIG, DNSKEY, DS queries right up to the root). This is a massive amount of work
-				 * - 2. use goresolver library (itself based on `dns`) to do that for us (but don't use it for the main queries cause we want more control and visbility)
-				 * - 3. use the system resolver to do it (local stub / router / ISP / whatever) - set the EDNS0 flag in the question and see if the right flag is in the answer
-				 *
-				 * Choice: 2 - goresolver is known to do it properly (recursive resolvers are known to *strip* DNSSEC-related records, let alone not validate them properly).
+				/* Validate DNSSEC ourselves, fetching the RRSIG, DNSKEY and DS records right up to the root, rather than trusting the AD flag from the system resolver (local stub / router / ISP / whatever).
+				 * Recursive resolvers are known to *strip* DNSSEC-related records, let alone validate them properly.
 				 *
 				 * We show DNSSEC status per server, because though it should be the same for all (there should be one authoritative server for the zone, and a bunch of recursive/caching servers also hosting it), some caching resolvers strip dnssec info so it's useful to see that.
 				 * We show DNSSEC status per search-path item because DNSSEC is per zone.
 				 */
-				// TODO: this library won't let us give it, or get at, the `dns` library's ClientConfig, so we can't pick which server we wanna query. Fork / PR library?
-				// Hack: redirect go's log package to null for the duration of these calls, cause this library logs.
-				usvc.DisableGoLog()
-				resolver, err := goresolver.NewResolver("/etc/resolv.conf")
-				b.Unwrap(err)
-				_, dnssecErr := resolver.StrictNSQuery(name, dns.TypeA)
-				// usvc.InterceptGoLog(b.GetLogger()) TODO: reimpl this with tet/telemetry log
+				// Validate the A RRset if there is one, else the AAAA, so IPv6-only names are covered
+				dnssecType := dns.TypeAAAA
+				if slices.ContainsFunc(queryAnswers, func(rr dns.RR) bool { _, ok := rr.(*dns.A); return ok }) {
+					dnssecType = dns.TypeA
+				}
+				_, dnssecErr := dnssec.New(server, timeout).Validate(name, dnssecType)
 
 				/* Print */
 
@@ -328,10 +322,7 @@ func queryRevDNS(s output.TtyStyler, b bios.Bios, timeout time.Duration, ip net.
 
 			/* Validate DNSSEC */
 
-			resolver, err := goresolver.NewResolver("/etc/resolv.conf")
-			b.CheckPrintErr(err)
-
-			_, dnssecErr := resolver.StrictNSQuery(in.Question[0].Name, dns.TypePTR)
+			_, dnssecErr := dnssec.New(server, timeout).Validate(in.Question[0].Name, dns.TypePTR)
 
 			/* Print */
 

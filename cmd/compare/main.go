@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/logrusorgru/aurora/v3"
+	"github.com/logrusorgru/aurora/v4"
 	dmp "github.com/sergi/go-diff/diffmatchpatch"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -77,7 +77,7 @@ func appMain(cmd *cobra.Command, args []string) {
 	scope.UseLogger(log)
 	scope.SetAllScopes(telemetry.LevelDebug)
 
-	s := output.NewTtyStyler(aurora.NewAurora(true))
+	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
 	b := bios.NewTtyBios(s)
 
 	/* Reference server */

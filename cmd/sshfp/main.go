@@ -5,14 +5,16 @@ package main
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/davecgh/go-spew/spew"
-	"github.com/logrusorgru/aurora/v3"
+	"github.com/logrusorgru/aurora/v4"
 	"github.com/miekg/dns"
-	"github.com/peterzen/goresolver"
 
 	"github.com/mt-inside/http-log/pkg/bios"
 	"github.com/mt-inside/http-log/pkg/output"
+
+	"github.com/mt-inside/print-cert/pkg/dnssec"
 )
 
 func init() {
@@ -40,13 +42,13 @@ const (
 )
 
 func main() {
-	s := output.NewTtyStyler(aurora.NewAurora(true))
+	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
 	b := bios.NewTtyBios(s)
 
-	resolver, err := goresolver.NewResolver("/etc/resolv.conf")
+	validator, err := dnssec.NewFromResolvConf("/etc/resolv.conf", 5*time.Second)
 	b.Unwrap(err)
 
-	results, err := resolver.StrictNSQuery(dns.CanonicalName(os.Args[1]), dns.TypeSSHFP)
+	results, err := validator.Validate(os.Args[1], dns.TypeSSHFP)
 	b.Unwrap(err)
 
 	fmt.Println("DNSSEC ok")
