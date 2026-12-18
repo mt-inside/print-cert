@@ -10,21 +10,37 @@ import (
 	"os"
 
 	"github.com/logrusorgru/aurora/v4"
+	"github.com/spf13/cobra"
 
 	"github.com/mt-inside/http-log/pkg/bios"
 	"github.com/mt-inside/http-log/pkg/codec"
 	"github.com/mt-inside/http-log/pkg/output"
+
+	"github.com/mt-inside/print-cert/internal/build"
 )
 
 func main() {
+	cmd := &cobra.Command{
+		Use:   "local-cert file|-",
+		Short: "Describe the PEM-encoded objects in a file, or stdin",
+		Long: "Describe the PEM-encoded objects in a file, or stdin (-): X.509 certificates (grouped into chains), CSRs, public keys, " +
+			"and private keys (PKCS#8, PKCS#1, SEC1, OpenSSH; passphrase-protected ones are described without decrypting them).",
+		Version: build.Version,
+		Args:    cobra.ExactArgs(1),
+		Run:     appMain,
+	}
+
+	// Cobra prints the error, and usage
+	if err := cmd.Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+
+func appMain(cmd *cobra.Command, args []string) {
 	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
 	b := bios.NewTtyBios(s)
 
-	if len(os.Args) != 2 {
-		fmt.Println("Usage: local-cert [file,-]")
-		os.Exit(2)
-	}
-	path := os.Args[1]
+	path := args[0]
 
 	var bytes []byte
 	var err error

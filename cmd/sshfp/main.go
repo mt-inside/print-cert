@@ -3,14 +3,16 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/davecgh/go-spew/spew"
 	"github.com/logrusorgru/aurora/v4"
 	"github.com/miekg/dns"
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/tetratelabs/telemetry"
 	"github.com/tetratelabs/telemetry/scope"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/mt-inside/http-log/pkg/output"
 	"github.com/mt-inside/http-log/pkg/zaplog"
 
+	"github.com/mt-inside/print-cert/internal/build"
 	"github.com/mt-inside/print-cert/pkg/dnssec"
 )
 
@@ -46,21 +49,40 @@ const (
 )
 
 func main() {
-	verbose := flag.Bool("v", false, "Print the DNSSEC validation working")
-	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [-v] name\n", os.Args[0])
-		flag.PrintDefaults()
+	cmd := &cobra.Command{
+		Use:     "sshfp name",
+		Short:   "Print a name's SSHFP records, if they validate with DNSSEC",
+		Version: build.Version,
+		Args:    cobra.ExactArgs(1),
+		Run:     appMain,
 	}
-	flag.Parse()
-	if flag.NArg() != 1 {
-		flag.Usage()
-		os.Exit(2)
+	cmd.Flags().StringP("verbosity", "v", "error", "Log verbosity: none, error, info, or debug (debug shows the DNSSEC validation working)")
+
+	if err := viper.BindPFlags(cmd.Flags()); err != nil {
+		panic(err)
 	}
 
-	scope.UseLogger(zaplog.New())
-	scope.SetAllScopes(telemetry.LevelError)
-	if *verbose {
+	// Cobra prints the error, and usage
+	if err := cmd.Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+
+func appMain(cmd *cobra.Command, args []string) {
+	log := zaplog.New()
+	scope.UseLogger(log)
+	switch strings.ToLower(viper.GetString("verbosity")) {
+	case "debug":
 		scope.SetAllScopes(telemetry.LevelDebug)
+	case "info":
+		scope.SetAllScopes(telemetry.LevelInfo)
+	case "error":
+		scope.SetAllScopes(telemetry.LevelError)
+	case "none":
+		scope.SetAllScopes(telemetry.LevelNone)
+	default:
+		scope.SetAllScopes(telemetry.LevelError)
+		log.Error("Unknown log level", fmt.Errorf("log level %s invalid", viper.GetString("verbosity")))
 	}
 
 	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
@@ -69,7 +91,7 @@ func main() {
 	validator, err := dnssec.NewFromResolvConf("/etc/resolv.conf", 5*time.Second)
 	b.Unwrap(err)
 
-	results, err := validator.Validate(flag.Arg(0), dns.TypeSSHFP)
+	results, err := validator.Validate(args[0], dns.TypeSSHFP)
 	b.Unwrap(err)
 
 	fmt.Println("DNSSEC ok")
