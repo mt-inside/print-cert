@@ -1,7 +1,6 @@
 package probes
 
 import (
-	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -9,9 +8,7 @@ import (
 	"time"
 
 	"github.com/MarshallWace/go-spnego"
-	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
-	"github.com/quic-go/quic-go/logging"
 
 	"github.com/mt-inside/print-cert/pkg/state"
 
@@ -142,15 +139,10 @@ func buildTlsClient(
 	}
 
 	if requestData.HttpForce3 {
-		tr = &http3.RoundTripper{
+		tr = &http3.Transport{
 			DisableCompression: true,
 			TLSClientConfig:    &tlsConfig,
-			QUICConfig: &quic.Config{
-				Tracer: func(ctx context.Context, perspective logging.Perspective, connId quic.ConnectionID) *logging.ConnectionTracer {
-					return newTracer(s, b, responseData)
-				},
-			},
-			// No need to override the Dialer, because we have the Tracer (but it looks like it can be done by giving a Dial(), which calls quic.DialAddrEarly and inspects the resulting quic.EarlyConnection)
+			Dial:               getQUICDial(responseData),
 		}
 	}
 

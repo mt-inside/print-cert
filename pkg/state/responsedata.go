@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/quic-go/quic-go/logging"
+	"github.com/quic-go/quic-go"
 	"github.com/spf13/viper"
 
 	"github.com/mt-inside/http-log/pkg/bios"
@@ -75,7 +75,7 @@ type ResponseData struct {
 	TransportConnTime   time.Time
 	TransportRemoteAddr net.Addr
 	TransportLocalAddr  net.Addr
-	TransportVersion    logging.Version // Protocol version, iff QUIC
+	TransportVersion    quic.Version // Protocol version, iff QUIC
 
 	TlsClientCertRequest     bool
 	TlsClientCertRequestTime time.Time
