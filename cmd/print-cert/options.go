@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,10 +13,11 @@ import (
 	"github.com/mt-inside/http-log/pkg/output"
 
 	"github.com/mt-inside/print-cert/internal/build"
+	"github.com/mt-inside/print-cert/internal/config"
 	"github.com/mt-inside/print-cert/pkg/state"
 )
 
-// Keys are the long option names.
+// Keys are the long option names: used for flags, config file keys, and (prefixed, upper-cased, - to _) environment variables.
 type options struct {
 	state.RequestOpts `mapstructure:",squash"`
 	state.PrintOpts   `mapstructure:",squash"`
@@ -33,6 +35,21 @@ type options struct {
 
 	// isSet reports whether an option was given, ie not left at its default
 	isSet func(key string) bool
+}
+
+const envPrefix = "PRINTCERT"
+
+// check checks constraints between options, and values not checked as flags (ie from environment variables and the config file).
+// These aren't cobra flag groups, as those look at which flags were given, not at values from all sources.
+func (o *options) check() error {
+	errs := []error{o.Check()} // RequestOpts.Check
+	if _, ok := timestampTypes[o.TimestampFormat]; !ok {
+		errs = append(errs, fmt.Errorf("invalid value %q for timestamps: must be one of none, abs, rel", o.TimestampFormat))
+	}
+	if o.Http3 && o.NoTLS {
+		errs = append(errs, errors.New("http-3 needs TLS, so can't be used with no-tls"))
+	}
+	return errors.Join(errs...)
 }
 
 var timestampTypes = map[string]output.TimestampType{
@@ -57,7 +74,7 @@ func (e *enumFlag) Set(v string) error {
 	return nil
 }
 
-// parseOptions parses args (excluding the program name).
+// parseOptions parses args (excluding the program name), environment variables, and any config file.
 // Cobra prints any error. It returns nil options and nil error if nothing should be run, eg --help was given.
 func parseOptions(args []string) (*options, error) {
 	var opts *options
@@ -69,7 +86,8 @@ func parseOptions(args []string) (*options, error) {
 		Long: "HTTP version: over TLS, HTTP/2 is offered via ALPN, falling back to HTTP/1.1 if the server doesn't support it. " +
 			"Plaintext (--no-tls) uses HTTP/1.1, since few servers accept h2c. " +
 			"--http-11, --http-2, and --http-3 force a version.\n\n" +
-			"Note: all summaries are enabled by default. Disable with --foo=false",
+			"Note: all summaries are enabled by default. Disable with --foo=false\n\n" +
+			config.Help(envPrefix, build.Name, "no-tls", "true"),
 		Example: build.Name + " localhost:8080 -v debug --timestamps rel -d=false -B\n" +
 			"https://office.com/setup => " + build.Name + " -L office.com --path /setup\n" +
 			"http://neverssl.com => " + build.Name + " --no-tls neverssl.com",
@@ -78,8 +96,14 @@ func parseOptions(args []string) (*options, error) {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true // Usage is for errors in the arguments; any from here on aren't
 
+			if err := config.Load(v, cmd.Flags(), envPrefix, build.Name); err != nil {
+				return err
+			}
 			var o options
 			if err := v.Unmarshal(&o); err != nil {
+				return err
+			}
+			if err := o.check(); err != nil {
 				return err
 			}
 			o.Timestamps = timestampTypes[o.TimestampFormat]
@@ -104,6 +128,8 @@ func parseOptions(args []string) (*options, error) {
 	fs := cmd.Flags()
 	// pflag doesn't support flag groups, but we can at least preserve a grouped order
 	fs.SortFlags = false
+
+	config.AddFlag(fs, build.Name)
 
 	/* Request */
 	fs.StringP("sni", "", "", "TLS SNI ServerName")
@@ -151,10 +177,6 @@ func parseOptions(args []string) (*options, error) {
 	/* Command */
 	fs.BoolP("location", "L", false, "Follow redirects")
 	fs.IntP("interval", "r", 0, "Repeat the probe every n seconds. Not provided / 0 means don't repeat")
-
-	cmd.MarkFlagsRequiredTogether("cert", "key")
-	cmd.MarkFlagsMutuallyExclusive("http-3", "no-tls") // h3 requires TLS
-	cmd.MarkFlagsMutuallyExclusive("http-11", "http-2", "http-3")
 
 	if err := v.BindPFlags(fs); err != nil {
 		return nil, err

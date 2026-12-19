@@ -21,6 +21,7 @@ import (
 	"github.com/mt-inside/http-log/pkg/zaplog"
 
 	"github.com/mt-inside/print-cert/internal/build"
+	"github.com/mt-inside/print-cert/internal/config"
 	"github.com/mt-inside/print-cert/pkg/dnssec"
 )
 
@@ -48,13 +49,16 @@ const (
 	sshfpFingerprintTypeSHA256   sshfpFingerprintType = 2 // SHA-256
 )
 
+const envPrefix = "SSHFP"
+
+// Keys are the long option names: used for flags, config file keys, and (prefixed, upper-cased, - to _) environment variables.
 type options struct {
 	Verbosity string `mapstructure:"verbosity"`
 
 	name string // The positional argument
 }
 
-// parseOptions parses args (excluding the program name).
+// parseOptions parses args (excluding the program name), environment variables, and any config file.
 // Cobra prints any error. It returns nil options and nil error if nothing should be run, eg --help was given.
 func parseOptions(args []string) (*options, error) {
 	var opts *options
@@ -63,11 +67,15 @@ func parseOptions(args []string) (*options, error) {
 	cmd := &cobra.Command{
 		Use:     "sshfp name",
 		Short:   "Print a name's SSHFP records, if they validate with DNSSEC",
+		Long:    "Print a name's SSHFP records, if they validate with DNSSEC.\n\n" + config.Help(envPrefix, "sshfp", "verbosity", "debug"),
 		Version: build.Version,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true // Usage is for errors in the arguments; any from here on aren't
 
+			if err := config.Load(v, cmd.Flags(), envPrefix, "sshfp"); err != nil {
+				return err
+			}
 			var o options
 			if err := v.Unmarshal(&o); err != nil {
 				return err
@@ -78,6 +86,7 @@ func parseOptions(args []string) (*options, error) {
 		},
 	}
 	cmd.SetArgs(args)
+	config.AddFlag(cmd.Flags(), "sshfp")
 	cmd.Flags().StringP("verbosity", "v", "error", "Log verbosity: none, error, info, or debug (debug shows the DNSSEC validation working)")
 
 	if err := v.BindPFlags(cmd.Flags()); err != nil {

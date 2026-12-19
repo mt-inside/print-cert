@@ -5,6 +5,7 @@ import (
 	"crypto"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -64,6 +65,24 @@ type RequestOpts struct {
 	Http11         bool     `mapstructure:"http-11"`
 	Http2          bool     `mapstructure:"http-2"`
 	Http3          bool     `mapstructure:"http-3"`
+}
+
+// Check checks constraints between the options
+func (o RequestOpts) Check() error {
+	var errs []error
+	if (o.CertPath == "") != (o.KeyPath == "") {
+		errs = append(errs, errors.New("cert and key must be given together"))
+	}
+	n := 0
+	for _, b := range []bool{o.Http11, o.Http2, o.Http3} {
+		if b {
+			n++
+		}
+	}
+	if n > 1 {
+		errs = append(errs, errors.New("only one of http-11, http-2, and http-3 can be given"))
+	}
+	return errors.Join(errs...)
 }
 
 func RequestDataFromOpts(s output.TtyStyler, b bios.Bios, dnsResolverName string, o RequestOpts) *RequestData {

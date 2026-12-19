@@ -6,10 +6,11 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/mt-inside/print-cert/internal/config"
 	"github.com/mt-inside/print-cert/pkg/state"
 )
 
-// Keys are the long option names.
+// Keys are the long option names: used for flags, config file keys, and (prefixed, upper-cased, - to _) environment variables.
 type options struct {
 	state.RequestOpts `mapstructure:",squash"`
 	state.PrintOpts   `mapstructure:",squash"`
@@ -22,20 +23,31 @@ type options struct {
 	refTarget, newTarget string // The positional arguments
 }
 
-// parseOptions parses args (excluding the program name).
+const envPrefix = "COMPARE"
+
+// parseOptions parses args (excluding the program name), environment variables, and any config file.
 // Cobra prints any error. It returns nil options and nil error if nothing should be run, eg --help was given.
 func parseOptions(args []string) (*options, error) {
 	var opts *options
 	v := viper.New()
 
 	cmd := &cobra.Command{
-		Use:  "compare reference-target[:port] comparison-target[:port]", // Cobra takes its name from the first word
-		Args: cobra.ExactArgs(2),
+		Use:   "compare reference-target[:port] comparison-target[:port]", // Cobra takes its name from the first word
+		Short: "Make the same request to two servers, and compare the responses",
+		Long:  "Make the same request to two servers, and compare the responses.\n\n" + config.Help(envPrefix, "compare", "no-tls", "true"),
+		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true // Usage is for errors in the arguments; any from here on aren't
 
+			if err := config.Load(v, cmd.Flags(), envPrefix, "compare"); err != nil {
+				return err
+			}
 			var o options
 			if err := v.Unmarshal(&o); err != nil {
+				return err
+			}
+			// Not cobra flag groups, as those look at which flags were given, not at values from all sources
+			if err := o.Check(); err != nil {
 				return err
 			}
 			o.refTarget, o.newTarget = args[0], args[1]
@@ -45,6 +57,8 @@ func parseOptions(args []string) (*options, error) {
 	}
 	cmd.SetArgs(args)
 	fs := cmd.Flags()
+
+	config.AddFlag(fs, "compare")
 
 	/* Request */
 	fs.StringP("sni", "s", "", "TLS SNI ServerName")
@@ -73,8 +87,6 @@ func parseOptions(args []string) (*options, error) {
 	fs.StringP("key", "k", "", "Path to TLS client key file")
 	fs.String("auth-bearer", "", "Path to file whose contents should be used as Authorization: Bearer token")
 	fs.BoolP("auth-kerberos", "n", false, "Negotiate Kerberos auth")
-
-	cmd.MarkFlagsMutuallyExclusive("http-11", "http-2")
 
 	if err := v.BindPFlags(fs); err != nil {
 		return nil, err
