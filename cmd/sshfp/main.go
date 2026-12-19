@@ -48,30 +48,61 @@ const (
 	sshfpFingerprintTypeSHA256   sshfpFingerprintType = 2 // SHA-256
 )
 
-func main() {
+type options struct {
+	Verbosity string `mapstructure:"verbosity"`
+
+	name string // The positional argument
+}
+
+// parseOptions parses args (excluding the program name).
+// Cobra prints any error. It returns nil options and nil error if nothing should be run, eg --help was given.
+func parseOptions(args []string) (*options, error) {
+	var opts *options
+	v := viper.New()
+
 	cmd := &cobra.Command{
 		Use:     "sshfp name",
 		Short:   "Print a name's SSHFP records, if they validate with DNSSEC",
 		Version: build.Version,
 		Args:    cobra.ExactArgs(1),
-		Run:     appMain,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cmd.SilenceUsage = true // Usage is for errors in the arguments; any from here on aren't
+
+			var o options
+			if err := v.Unmarshal(&o); err != nil {
+				return err
+			}
+			o.name = args[0]
+			opts = &o
+			return nil
+		},
 	}
+	cmd.SetArgs(args)
 	cmd.Flags().StringP("verbosity", "v", "error", "Log verbosity: none, error, info, or debug (debug shows the DNSSEC validation working)")
 
-	if err := viper.BindPFlags(cmd.Flags()); err != nil {
-		panic(err)
+	if err := v.BindPFlags(cmd.Flags()); err != nil {
+		return nil, err
 	}
 
-	// Cobra prints the error, and usage
 	if err := cmd.Execute(); err != nil {
-		os.Exit(1)
+		return nil, err
 	}
+	return opts, nil
 }
 
-func appMain(cmd *cobra.Command, args []string) {
+func main() {
+	opts, err := parseOptions(os.Args[1:])
+	// Cobra prints any error
+	if err != nil {
+		os.Exit(1)
+	}
+	if opts == nil {
+		return
+	}
+
 	log := zaplog.New()
 	scope.UseLogger(log)
-	switch strings.ToLower(viper.GetString("verbosity")) {
+	switch strings.ToLower(opts.Verbosity) {
 	case "debug":
 		scope.SetAllScopes(telemetry.LevelDebug)
 	case "info":
@@ -82,7 +113,7 @@ func appMain(cmd *cobra.Command, args []string) {
 		scope.SetAllScopes(telemetry.LevelNone)
 	default:
 		scope.SetAllScopes(telemetry.LevelError)
-		log.Error("Unknown log level", fmt.Errorf("log level %s invalid", viper.GetString("verbosity")))
+		log.Error("Unknown log level", fmt.Errorf("log level %s invalid", opts.Verbosity))
 	}
 
 	s := output.NewTtyStyler(aurora.New(aurora.WithColors(true)))
@@ -91,7 +122,7 @@ func appMain(cmd *cobra.Command, args []string) {
 	validator, err := dnssec.NewFromResolvConf("/etc/resolv.conf", 5*time.Second)
 	b.Unwrap(err)
 
-	results, err := validator.Validate(args[0], dns.TypeSSHFP)
+	results, err := validator.Validate(opts.name, dns.TypeSSHFP)
 	b.Unwrap(err)
 
 	fmt.Println("DNSSEC ok")

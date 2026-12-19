@@ -14,7 +14,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/quic-go/quic-go"
-	"github.com/spf13/viper"
 
 	"github.com/mt-inside/http-log/pkg/bios"
 	"github.com/mt-inside/http-log/pkg/codec"
@@ -23,41 +22,22 @@ import (
 	"github.com/mt-inside/http-log/pkg/utils"
 )
 
+// PrintOpts say what to print. The mapstructure keys are the command-line option names.
 type PrintOpts struct {
-	Dns, DnsFull    bool
-	Tcp, TcpFull    bool
-	Tls, TlsFull    bool
-	Http, HttpFull  bool
-	Body, BodyFull  bool
-	Trace, Requests bool
-	Timestamps      output.TimestampType
-}
+	Dns      bool `mapstructure:"dns"`
+	DnsFull  bool `mapstructure:"dns-full"`
+	Tcp      bool `mapstructure:"transport"`
+	TcpFull  bool `mapstructure:"transport-full"`
+	Tls      bool `mapstructure:"tls"`
+	TlsFull  bool `mapstructure:"tls-full"`
+	Http     bool `mapstructure:"http"`
+	HttpFull bool `mapstructure:"http-full"`
+	Body     bool `mapstructure:"body"`
+	BodyFull bool `mapstructure:"body-full"`
+	Trace    bool `mapstructure:"trace"`
+	Requests bool `mapstructure:"requests"`
 
-func PrintOptsFromViper() PrintOpts {
-	var ts output.TimestampType
-	switch viper.GetString("timestamps") {
-	case "none":
-		ts = output.TimestampNone
-	case "abs":
-		ts = output.TimestampAbsolute
-	case "rel":
-		ts = output.TimestampRelative
-	default:
-		panic("Unknown timestamp option (input to this function should be sanitised)")
-	}
-
-	pO := &PrintOpts{
-		Dns: viper.GetBool("dns"), DnsFull: viper.GetBool("dns-full"),
-		Tcp: viper.GetBool("transport"), TcpFull: viper.GetBool("transport-full"),
-		Tls: viper.GetBool("tls"), TlsFull: viper.GetBool("tls-full"),
-		Http: viper.GetBool("http"), HttpFull: viper.GetBool("http-full"),
-		Body: viper.GetBool("body"), BodyFull: viper.GetBool("body-full"),
-
-		Trace: viper.GetBool("trace"), Requests: viper.GetBool("requests"),
-		Timestamps: ts,
-	}
-
-	return *pO
+	Timestamps output.TimestampType `mapstructure:"-"` // The option is a string; commands map it
 }
 
 /* On timestamps:

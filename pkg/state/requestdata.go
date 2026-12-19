@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/spf13/viper"
-
 	hlutils "github.com/mt-inside/http-log/pkg/utils"
 
 	"github.com/mt-inside/print-cert/internal/build"
@@ -47,35 +45,56 @@ type RequestData struct {
 	ExtraHeaders map[string]string
 }
 
-func RequestDataFromViper(s output.TtyStyler, b bios.Bios, dnsResolverName string) *RequestData {
+// RequestOpts are the user's options for the request. The mapstructure keys are the command-line option names.
+type RequestOpts struct {
+	Timeout         time.Duration `mapstructure:"timeout"`
+	FollowRedirects bool          `mapstructure:"location"`
+	Method          string        `mapstructure:"method"`
+	ReqBody         string        `mapstructure:"req-body"`
+	ReqHeaders      []string      `mapstructure:"req-header"` // key=value
+
+	CAPaths        []string `mapstructure:"ca"`
+	CertPath       string   `mapstructure:"cert"`
+	KeyPath        string   `mapstructure:"key"`
+	TLSAlgo        string   `mapstructure:"tls-algo"` // Algorithm for a generated self-signed client cert
+	AuthBasic      string   `mapstructure:"auth-basic"`
+	AuthBearerPath string   `mapstructure:"auth-bearer"`
+	AuthBearerKey  string   `mapstructure:"auth-bearer-key"` // Path to the token issuer's public key
+	AuthKerberos   bool     `mapstructure:"auth-kerberos"`
+	Http11         bool     `mapstructure:"http-11"`
+	Http2          bool     `mapstructure:"http-2"`
+	Http3          bool     `mapstructure:"http-3"`
+}
+
+func RequestDataFromOpts(s output.TtyStyler, b bios.Bios, dnsResolverName string, o RequestOpts) *RequestData {
 	requestData := &RequestData{
-		Timeout:           viper.GetDuration("timeout"),
-		FollowRedirects:   viper.GetBool("location"),
+		Timeout:           o.Timeout,
+		FollowRedirects:   o.FollowRedirects,
 		DnsSystemResolver: dnsResolverName,
-		HttpMethod:        viper.GetString("method"),
-		HttpForce11:       viper.GetBool("http-11"),
-		HttpForce2:        viper.GetBool("http-2"),
-		HttpForce3:        viper.GetBool("http-3"),
-		AuthKrb:           viper.GetBool("auth-kerberos"),
+		HttpMethod:        o.Method,
+		HttpForce11:       o.Http11,
+		HttpForce2:        o.Http2,
+		HttpForce3:        o.Http3,
+		AuthKrb:           o.AuthKerberos,
 		ExtraHeaders:      map[string]string{},
 	}
 
 	/* Load TLS material */
 
-	if viper.GetString("cert") != "" && viper.GetString("key") != "" {
-		pair, err := tls.LoadX509KeyPair(viper.GetString("cert"), viper.GetString("key"))
+	if o.CertPath != "" && o.KeyPath != "" {
+		pair, err := tls.LoadX509KeyPair(o.CertPath, o.KeyPath)
 		b.Unwrap(err)
 		requestData.TlsClientPair = &pair
 	}
-	if requestData.TlsClientPair == nil && viper.GetString("tls-algo") != "" {
+	if requestData.TlsClientPair == nil && o.TLSAlgo != "" {
 		var err error
-		ca, err := hlutils.GenSelfSignedCa(context.Background(), viper.GetString("tls-algo"), build.Name)
+		ca, err := hlutils.GenSelfSignedCa(context.Background(), o.TLSAlgo, build.Name)
 		b.Unwrap(err)
-		requestData.TlsClientPair, err = hlutils.GenClientCert(context.Background(), build.Name, ca, viper.GetString("tls-algo"), build.Name)
+		requestData.TlsClientPair, err = hlutils.GenClientCert(context.Background(), build.Name, ca, o.TLSAlgo, build.Name)
 		b.Unwrap(err)
 	}
 
-	for _, caPath := range viper.GetStringSlice("ca") {
+	for _, caPath := range o.CAPaths {
 		bytes, err := os.ReadFile(caPath)
 		b.CheckPrintErr(err)
 		ca, err := codec.ParseCertificate(bytes)
@@ -85,18 +104,18 @@ func RequestDataFromViper(s output.TtyStyler, b bios.Bios, dnsResolverName strin
 
 	/* Load other request files */
 
-	if viper.GetString("auth-basic") != "" {
+	if o.AuthBasic != "" {
 		// User is expected to provide bob:password
-		requestData.AuthBasic = strings.TrimSpace(viper.GetString("auth-basic"))
+		requestData.AuthBasic = strings.TrimSpace(o.AuthBasic)
 	}
 
-	if viper.GetString("auth-bearer") != "" {
-		bytes, err := os.ReadFile(viper.GetString("auth-bearer"))
+	if o.AuthBearerPath != "" {
+		bytes, err := os.ReadFile(o.AuthBearerPath)
 		b.Unwrap(err)
 		requestData.AuthBearerToken = strings.TrimSpace(string(bytes))
 	}
-	if viper.GetString("auth-bearer-key") != "" {
-		key, warning, err := codec.LoadJWTValidationKey(viper.GetString("auth-bearer-key"))
+	if o.AuthBearerKey != "" {
+		key, warning, err := codec.LoadJWTValidationKey(o.AuthBearerKey)
 		b.Unwrap(err)
 		if warning != "" {
 			b.PrintWarn(warning)
@@ -105,12 +124,12 @@ func RequestDataFromViper(s output.TtyStyler, b bios.Bios, dnsResolverName strin
 	}
 
 	/* Request body */
-	if viper.GetString("req-body") != "" {
-		requestData.BodyReader = strings.NewReader(viper.GetString("req-body"))
+	if o.ReqBody != "" {
+		requestData.BodyReader = strings.NewReader(o.ReqBody)
 	}
 
 	/* Request headers */
-	for _, kv := range viper.GetStringSlice("req-header") {
+	for _, kv := range o.ReqHeaders {
 		pair := strings.Split(kv, "=")
 		if len(pair) != 2 {
 			b.PrintWarn("Invalid format for --req-header")
